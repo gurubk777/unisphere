@@ -1909,29 +1909,29 @@
         return structuredClone(DEFAULT_RECORD);
       }
     }
-    function saveStudentRecord() { saveJSON(RECORD_STORAGE_KEY, studentRecord); }
+    function saveStudentRecord() { saveJSON(RECORD_STORAGE_KEY, studentRecord); syncPortalState(getScopedPortalKey('record'), studentRecord); }
     function loadTimetable() { return loadJSON(TIMETABLE_STORAGE_KEY, DEFAULT_TIMETABLE); }
-    function saveTimetable() { saveJSON(TIMETABLE_STORAGE_KEY, timetable); }
+    function saveTimetable() { saveJSON(TIMETABLE_STORAGE_KEY, timetable); syncPortalState('timetable', timetable); }
     function loadAttendance() { return loadJSON(ATTENDANCE_STORAGE_KEY, DEFAULT_ATTENDANCE); }
-    function saveAttendance() { saveJSON(ATTENDANCE_STORAGE_KEY, attendance); }
+    function saveAttendance() { saveJSON(ATTENDANCE_STORAGE_KEY, attendance); syncPortalState(getScopedPortalKey('attendance'), attendance); }
     function loadAssignments() { return loadJSON(ASSIGNMENTS_STORAGE_KEY, DEFAULT_ASSIGNMENTS); }
-    function saveAssignments() { saveJSON(ASSIGNMENTS_STORAGE_KEY, assignments); }
+    function saveAssignments() { saveJSON(ASSIGNMENTS_STORAGE_KEY, assignments); syncPortalState('assignments', assignments); }
     function loadExams() { return loadJSON(EXAMS_STORAGE_KEY, DEFAULT_EXAMS); }
-    function saveExams() { saveJSON(EXAMS_STORAGE_KEY, exams); }
+    function saveExams() { saveJSON(EXAMS_STORAGE_KEY, exams); syncPortalState(getScopedPortalKey('exams'), exams); }
     function loadFees() { return loadJSON(FEES_STORAGE_KEY, DEFAULT_FEES); }
-    function saveFees() { saveJSON(FEES_STORAGE_KEY, fees); }
+    function saveFees() { saveJSON(FEES_STORAGE_KEY, fees); syncPortalState(getScopedPortalKey('fees'), fees); }
     function loadHostelInfo() { return { ...structuredClone(DEFAULT_HOSTEL_INFO), ...loadJSON(HOSTEL_INFO_STORAGE_KEY, DEFAULT_HOSTEL_INFO) }; }
-    function saveHostelInfo() { saveJSON(HOSTEL_INFO_STORAGE_KEY, hostelInfo); }
+    function saveHostelInfo() { saveJSON(HOSTEL_INFO_STORAGE_KEY, hostelInfo); syncPortalState(getScopedPortalKey('hostel_info'), hostelInfo); }
     function loadHostelTickets() { return loadJSON(HOSTEL_TICKETS_STORAGE_KEY, DEFAULT_HOSTEL_TICKETS); }
-    function saveHostelTickets() { saveJSON(HOSTEL_TICKETS_STORAGE_KEY, hostelTickets); }
+    function saveHostelTickets() { saveJSON(HOSTEL_TICKETS_STORAGE_KEY, hostelTickets); syncPortalState(getScopedPortalKey('hostel_tickets'), hostelTickets); }
     function loadPlacements() { return loadJSON(PLACEMENTS_STORAGE_KEY, DEFAULT_PLACEMENTS); }
-    function savePlacements() { saveJSON(PLACEMENTS_STORAGE_KEY, placements); }
+    function savePlacements() { saveJSON(PLACEMENTS_STORAGE_KEY, placements); syncPortalState('placements', placements); }
     function loadNotifications() { return loadJSON(NOTIFICATIONS_STORAGE_KEY, DEFAULT_NOTIFICATIONS); }
-    function saveNotifications() { saveJSON(NOTIFICATIONS_STORAGE_KEY, notifications); }
+    function saveNotifications() { saveJSON(NOTIFICATIONS_STORAGE_KEY, notifications); syncPortalState('notifications', notifications); }
     function loadAuditLogs() { return loadJSON(AUDIT_LOGS_STORAGE_KEY, DEFAULT_AUDIT_LOGS); }
-    function saveAuditLogs() { saveJSON(AUDIT_LOGS_STORAGE_KEY, auditLogs); }
+    function saveAuditLogs() { saveJSON(AUDIT_LOGS_STORAGE_KEY, auditLogs); syncPortalState(getScopedPortalKey('audit'), auditLogs); }
     function loadChannels() { return loadJSON(CHANNELS_STORAGE_KEY, DEFAULT_CHANNELS); }
-    function saveChannels() { saveJSON(CHANNELS_STORAGE_KEY, channels); }
+    function saveChannels() { saveJSON(CHANNELS_STORAGE_KEY, channels); syncPortalState('channels', channels); }
     function loadRequests() { return loadJSON(REQUESTS_STORAGE_KEY, DEFAULT_REQUESTS); }
     function saveRequestsLocal() { saveJSON(REQUESTS_STORAGE_KEY, requests); }
     function loadPosts() {
@@ -2400,7 +2400,7 @@
             assignments.unshift(p);
           }
         });
-        saveJSON(EVENTS_STORAGE_KEY, eventsList);
+        saveJSON(EVENTS_STORAGE_KEY, eventsList); syncPortalState('events', eventsList);
         saveNotifications();
         saveAssignments();
         renderAll();
@@ -2412,6 +2412,50 @@
       try {
         await sbClient.from('campus_updates').upsert([{ id: String(payload.id), kind, payload, created_at: new Date().toISOString() }]);
       } catch (e) {}
+    }
+
+    let isApplyingRemotePortalState = false;
+    function getScopedPortalKey(baseKey) {
+      const uid = (studentRecord && studentRecord.studentId ? studentRecord.studentId : 'DEFAULT').toUpperCase();
+      return baseKey + ':' + uid;
+    }
+
+    async function syncPortalState(key, data) {
+      if (!sbClient || !currentUser || isApplyingRemotePortalState) return;
+      try {
+        await sbClient.from('portal_state').upsert([{ key, data, updated_at: new Date().toISOString() }]);
+      } catch (e) {}
+    }
+
+    async function fetchRemotePortalState() {
+      if (!sbClient || !currentUser) return;
+      try {
+        const { data, error } = await sbClient.from('portal_state').select('*');
+        if (error || !Array.isArray(data)) return;
+        isApplyingRemotePortalState = true;
+        const uid = (studentRecord && studentRecord.studentId ? studentRecord.studentId : 'DEFAULT').toUpperCase();
+        data.forEach((row) => {
+          if (!row || !row.key || row.data === undefined) return;
+          if (row.key === 'timetable') { timetable = row.data; saveJSON(TIMETABLE_STORAGE_KEY, timetable); }
+          else if (row.key === 'placements') { placements = row.data; saveJSON(PLACEMENTS_STORAGE_KEY, placements); }
+          else if (row.key === 'clubs') { clubsList = row.data; saveJSON(CLUBS_STORAGE_KEY, clubsList); syncPortalState('clubs', clubsList); }
+          else if (row.key === 'events') { eventsList = row.data; saveJSON(EVENTS_STORAGE_KEY, eventsList); syncPortalState('events', eventsList); }
+          else if (row.key === 'notifications') { notifications = row.data; saveJSON(NOTIFICATIONS_STORAGE_KEY, notifications); }
+          else if (row.key === 'assignments') { assignments = row.data; saveJSON(ASSIGNMENTS_STORAGE_KEY, assignments); }
+          else if (row.key === 'channels') { channels = row.data; saveJSON(CHANNELS_STORAGE_KEY, channels); }
+          else if (row.key === 'record:' + uid) { studentRecord = { ...studentRecord, ...row.data }; saveJSON(RECORD_STORAGE_KEY, studentRecord); }
+          else if (row.key === 'attendance:' + uid) { attendance = row.data; saveJSON(ATTENDANCE_STORAGE_KEY, attendance); }
+          else if (row.key === 'exams:' + uid) { exams = row.data; saveJSON(EXAMS_STORAGE_KEY, exams); }
+          else if (row.key === 'fees:' + uid) { fees = row.data; saveJSON(FEES_STORAGE_KEY, fees); }
+          else if (row.key === 'hostel_info:' + uid) { hostelInfo = row.data; saveJSON(HOSTEL_INFO_STORAGE_KEY, hostelInfo); }
+          else if (row.key === 'hostel_tickets:' + uid) { hostelTickets = row.data; saveJSON(HOSTEL_TICKETS_STORAGE_KEY, hostelTickets); }
+          else if (row.key === 'activities:' + uid) { activitiesList = row.data; saveJSON(ACTIVITIES_STORAGE_KEY, activitiesList); syncPortalState(getScopedPortalKey('activities'), activitiesList); }
+          else if (row.key === 'vault:' + uid) { vaultDocs = row.data; saveJSON(VAULT_STORAGE_KEY, vaultDocs); syncPortalState(getScopedPortalKey('vault'), vaultDocs); }
+          else if (row.key === 'audit:' + uid) { auditLogs = row.data; saveJSON(AUDIT_LOGS_STORAGE_KEY, auditLogs); }
+        });
+        isApplyingRemotePortalState = false;
+        renderAll();
+      } catch (e) { isApplyingRemotePortalState = false; }
     }
 
     function unsubscribeRealtime() {
@@ -2431,6 +2475,7 @@
         .on('postgres_changes', { event: '*', schema: 'public', table: 'campus_users' }, () => fetchRemoteUsers())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'direct_messages' }, () => fetchRemoteMessages())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'campus_updates' }, () => fetchRemoteCampusUpdates())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'portal_state' }, () => fetchRemotePortalState())
         .subscribe();
     }
 
@@ -2450,7 +2495,7 @@
           currentUser = session ? session.user : null;
           updateScreenVisibility();
           renderAll();
-          if (currentUser) { syncCurrentUserToCloud(); fetchRemoteUsers(); fetchRemotePosts(); fetchRemoteRequests(); fetchRemoteMessages(); fetchRemoteCampusUpdates(); }
+          if (currentUser) { syncCurrentUserToCloud(); fetchRemoteUsers(); fetchRemotePosts(); fetchRemoteRequests(); fetchRemoteMessages(); fetchRemoteCampusUpdates(); fetchRemotePortalState(); }
         });
         updateCloudIndicator();
         renderAll();
@@ -2460,6 +2505,7 @@
         await fetchRemoteRequests();
         await fetchRemoteMessages();
         await fetchRemoteCampusUpdates();
+        await fetchRemotePortalState();
         subscribeRealtime();
       } catch (err) {
         sbClient = null;
@@ -3751,7 +3797,7 @@
       if (!ev) return;
       ev.rsvped = !ev.rsvped;
       ev.going = Math.max(0, (ev.going || 0) + (ev.rsvped ? 1 : -1));
-      saveJSON(EVENTS_STORAGE_KEY, eventsList);
+      saveJSON(EVENTS_STORAGE_KEY, eventsList); syncPortalState('events', eventsList);
       renderEventsBanner();
       showStatus(ev.rsvped ? 'RSVP confirmed for ' + ev.title : 'RSVP removed.', false);
     });
@@ -3768,7 +3814,7 @@
       const newEv = { id: 'ev' + Date.now(), tag: tag.toUpperCase(), date, title, desc, venue: date, going: 1, rsvped: true };
       eventsList.unshift(newEv);
       activeBannerIdx = 0;
-      saveJSON(EVENTS_STORAGE_KEY, eventsList);
+      saveJSON(EVENTS_STORAGE_KEY, eventsList); syncPortalState('events', eventsList);
       syncCampusUpdateToCloud('event', newEv);
       e.target.reset();
       e.target.classList.add('hidden');
@@ -3860,7 +3906,7 @@
       if (!cl) return;
       cl.joined = !cl.joined;
       cl.members = Math.max(0, cl.members + (cl.joined ? 1 : -1));
-      saveJSON(CLUBS_STORAGE_KEY, clubsList);
+      saveJSON(CLUBS_STORAGE_KEY, clubsList); syncPortalState('clubs', clubsList);
       renderClubs();
       showStatus(cl.joined ? 'Joined ' + cl.name + '!' : 'Left ' + cl.name + '.', false);
     });
@@ -3871,7 +3917,7 @@
       const points = Number(document.getElementById('act-points').value) || 5;
       if (!title) return;
       activitiesList.unshift({ id: 'a' + Date.now(), title, category, points, date: 'Nov 2026', status: 'Pending' });
-      saveJSON(ACTIVITIES_STORAGE_KEY, activitiesList);
+      saveJSON(ACTIVITIES_STORAGE_KEY, activitiesList); syncPortalState(getScopedPortalKey('activities'), activitiesList);
       e.target.reset();
       renderClubs();
       showStatus('Activity logged! (+' + points + ' pts)', false);
@@ -4021,7 +4067,7 @@
       await connectSupabase(url, key);
     });
 
-    cloudRefreshBtn.addEventListener('click', () => { fetchRemotePosts(); fetchRemoteRequests(); fetchRemoteMessages(); fetchRemoteCampusUpdates(); });
+    cloudRefreshBtn.addEventListener('click', () => { fetchRemotePosts(); fetchRemoteRequests(); fetchRemoteMessages(); fetchRemoteCampusUpdates(); fetchRemotePortalState(); });
 
     document.getElementById('cloud-sql-hide').addEventListener('click', () => {
       document.getElementById('cloud-sql-wrap').classList.add('hidden');
@@ -4061,7 +4107,15 @@ ALTER TABLE campus_updates ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "auth_dm" ON direct_messages;
 DROP POLICY IF EXISTS "auth_updates" ON campus_updates;
 CREATE POLICY "auth_dm" ON direct_messages FOR ALL TO authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "auth_updates" ON campus_updates FOR ALL TO authenticated USING (true) WITH CHECK (true);`;
+CREATE POLICY "auth_updates" ON campus_updates FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE TABLE IF NOT EXISTS portal_state (
+  key text PRIMARY KEY,
+  data jsonb,
+  updated_at timestamptz DEFAULT now()
+);
+ALTER TABLE portal_state ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "auth_portal_state" ON portal_state;
+CREATE POLICY "auth_portal_state" ON portal_state FOR ALL TO authenticated USING (true) WITH CHECK (true);`;
       const sqlWrap = document.getElementById('cloud-sql-wrap');
       const sqlBox = document.getElementById('cloud-sql-box');
       if (sqlWrap && sqlBox) {
@@ -4107,7 +4161,7 @@ CREATE POLICY "auth_updates" ON campus_updates FOR ALL TO authenticated USING (t
       const purpose = document.getElementById('vault-doc-purpose').value.trim();
       if (!purpose) return;
       vaultDocs.unshift({ id: 'doc' + Date.now(), title: title + ' (' + purpose + ')', category: 'Request', date: 'Nov 2026', status: 'Pending', ref: 'REQ-' + String(Date.now()).slice(-5) });
-      saveJSON(VAULT_STORAGE_KEY, vaultDocs);
+      saveJSON(VAULT_STORAGE_KEY, vaultDocs); syncPortalState(getScopedPortalKey('vault'), vaultDocs);
       e.target.reset();
       e.target.classList.add('hidden');
       renderDigitalIdAndVault();
