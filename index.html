@@ -2536,7 +2536,9 @@
         sbClient = null;
         currentUser = null;
         updateCloudIndicator();
-        showStatus('Could not initialize Supabase client.', true);
+        const msg = 'Could not initialize Supabase: ' + (err && err.message ? err.message : 'check URL & anon key');
+        showStatus(msg, true);
+        showAuthFeedback(msg, true);
       }
     }
 
@@ -3972,8 +3974,11 @@
       const studentId = authStudentIdInput.value.trim();
       const email = authEmailInput.value.trim();
       const password = authPasswordInput.value;
+      if (!sbClient && cloudConfig.url && cloudConfig.key) {
+        await connectSupabase(cloudConfig.url, cloudConfig.key);
+      }
       if (!sbClient) {
-        showAuthFeedback('Cloud service is not configured yet.', true);
+        showAuthFeedback('Cloud service is not configured yet. Add DEFAULT_SUPABASE_URL and DEFAULT_SUPABASE_ANON_KEY.', true);
         return;
       }
       if (!email || !password) {
@@ -4006,8 +4011,11 @@
       const studentId = authStudentIdInput.value.trim();
       const email = authEmailInput.value.trim();
       const password = authPasswordInput.value;
+      if (!sbClient && cloudConfig.url && cloudConfig.key) {
+        await connectSupabase(cloudConfig.url, cloudConfig.key);
+      }
       if (!sbClient) {
-        showAuthFeedback('Cloud service is not configured yet.', true);
+        showAuthFeedback('Cloud service is not configured yet. Add DEFAULT_SUPABASE_URL and DEFAULT_SUPABASE_ANON_KEY.', true);
         return;
       }
       if (!email || password.length < 6) {
