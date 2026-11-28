@@ -203,44 +203,7 @@
         </div>
       </form>
 
-      <div class="mt-5 pt-4 border-t border-slate-100 flex flex-col gap-2">
-        <button
-          type="button"
-          id="guest-demo-btn"
-          class="w-full px-3 py-2.5 rounded-xl bg-slate-100/80 hover:bg-slate-200/70 text-xs font-semibold text-[#335c81] transition-colors"
-        >
-          Continue in Local Demo Mode
-        </button>
 
-        <button
-          type="button"
-          id="login-cloud-toggle"
-          class="text-xs text-slate-400 hover:text-slate-700 underline underline-offset-2 self-center mt-1"
-        >
-          Configure Supabase URL &amp; Key
-        </button>
-
-        <form id="login-cloud-form" class="hidden mt-2 space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
-          <input
-            type="url"
-            id="login-sb-url"
-            placeholder="https://your-project.supabase.co"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900"
-          />
-          <input
-            type="text"
-            id="login-sb-key"
-            placeholder="Paste Supabase anon public key"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900"
-          />
-          <button
-            type="submit"
-            class="w-full px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium"
-          >
-            Save &amp; Connect
-          </button>
-        </form>
-      </div>
     </div>
   </main>
 
@@ -498,7 +461,7 @@
               <input
                 type="password"
                 id="faculty-pass-input"
-                placeholder="Demo: faculty123"
+                placeholder="Enter staff passcode"
                 class="w-36 rounded-lg border border-amber-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#335c81]"
               />
               <button type="submit" class="px-3 py-1 rounded-lg bg-[#335c81] hover:bg-[#1d354d] text-white text-xs font-medium">
@@ -516,8 +479,11 @@
           <!-- Collapsible Cloud Sync Panel -->
           <div id="cloud-panel" class="hidden mt-3 bg-white text-slate-900 rounded-xl p-3 shadow-sm">
             <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-semibold text-slate-700">Connect Supabase (syncs Feed &amp; Requests in real time)</span>
+              <span class="text-xs font-semibold text-slate-700" id="cloud-panel-heading">Cloud Sync Status</span>
               <button type="button" id="cloud-close-btn" class="text-xs text-slate-400 hover:text-slate-700">Close</button>
+            </div>
+            <div id="cloud-preconfigured-notice" class="hidden text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 mb-2">
+              Connected to Unisphere Cloud. Credentials are hidden for security.
             </div>
             <form id="cloud-form" class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
               <input
@@ -527,7 +493,7 @@
                 class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900"
               />
               <input
-                type="text"
+                type="password"
                 id="sb-key-input"
                 placeholder="Paste Supabase anon public key"
                 class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900"
@@ -1890,23 +1856,7 @@
       { id: 'ev4', tag: 'SPORTS MEET', date: 'Dec 18, 2026', title: 'Annual Inter-Branch Cricket & Badminton Cup', desc: 'Register your department squad before Dec 14. Jerseys and trophies sponsored by Sports Wing.', venue: 'University Sports Complex', going: 164, rsvped: false }
     ];
 
-    const DEFAULT_CHATS = [
-      { id: 'c1', name: 'Prof. Rajeshwari K.', role: 'Faculty', meta: 'CSE Dept · Systems & Compilers', online: true, unread: 1, messages: [
-        { from: 'them', text: 'Hi Guruprasad, did you finish the Compiler Design lab grammar tree?', time: '10:15 AM' },
-        { from: 'me', text: 'Yes ma’am! Just verifying the shift-reduce parser test cases.', time: '10:18 AM' },
-        { from: 'them', text: 'Great, submit it before 5 PM today or drop by Room 304 if stuck.', time: '10:20 AM' }
-      ]},
-      { id: 'c2', name: 'Aarav Sharma', role: 'Student', meta: 'SG24CSE012 · 5th Sem CSE', online: true, unread: 1, messages: [
-        { from: 'them', text: 'Bro are we teaming up for TechNova Hackathon next week?', time: '11:42 AM' }
-      ]},
-      { id: 'c3', name: 'Dr. Anand Kulkarni', role: 'HOD', meta: 'HOD · Computer Science', online: false, unread: 0, messages: [
-        { from: 'them', text: 'Please remind your batch about the project synopsis review on Friday.', time: 'Yesterday' }
-      ]},
-      { id: 'c4', name: 'Sneha Deshmukh', role: 'Student', meta: 'SG24CSE034 · CodeForge Lead', online: true, unread: 0, messages: [
-        { from: 'me', text: 'Hey Sneha, when is the next CodeForge meetup?', time: 'Yesterday' },
-        { from: 'them', text: 'Thursday 4:30 PM in Lab 2! Bring your laptop.', time: 'Yesterday' }
-      ]}
-    ];
+    const DEFAULT_CHATS = [];
 
     const DEFAULT_CLUBS = [
       { id: 'cl1', name: 'CodeForge CSE Club', category: 'Technical', coordinator: 'Prof. Rajeshwari K.', schedule: 'Thu · 4:30 PM · Lab 2', members: 186, joined: true, desc: 'Competitive coding, open-source sprints, and hackathon prep.' },
@@ -2095,11 +2045,6 @@
     const authPasswordInput = document.getElementById('auth-password-input');
     const signUpBtn = document.getElementById('sign-up-btn');
     const authFeedback = document.getElementById('auth-feedback');
-    const guestDemoBtn = document.getElementById('guest-demo-btn');
-    const loginCloudToggle = document.getElementById('login-cloud-toggle');
-    const loginCloudForm = document.getElementById('login-cloud-form');
-    const loginSbUrl = document.getElementById('login-sb-url');
-    const loginSbKey = document.getElementById('login-sb-key');
 
     const mobileNavToggle = document.getElementById('mobile-nav-toggle');
     const appSidebar = document.getElementById('app-sidebar');
@@ -2258,13 +2203,12 @@
     const requestsList = document.getElementById('requests-list');
 
     displayNameInput.value = displayName;
-    authUsernameInput.value = displayName;
-    authStudentIdInput.value = studentRecord.studentId;
-    authEmailInput.value = 'guruprasad@unisphere.edu';
-    sbUrlInput.value = cloudConfig.url;
-    sbKeyInput.value = cloudConfig.key;
-    loginSbUrl.value = cloudConfig.url;
-    loginSbKey.value = cloudConfig.key;
+    if (!DEFAULT_SUPABASE_URL) {
+      sbUrlInput.value = cloudConfig.url;
+    }
+    if (!DEFAULT_SUPABASE_ANON_KEY) {
+      sbKeyInput.value = cloudConfig.key;
+    }
 
     function isStaffRole() {
       return currentRole === 'Faculty' || currentRole === 'HOD' || currentRole === 'Admin';
@@ -2293,9 +2237,20 @@
 
     function updateCloudIndicator() {
       const connected = Boolean(sbClient);
-      cloudDot.className = connected ? 'w-2 h-2 rounded-full bg-slate-100/800' : 'w-2 h-2 rounded-full bg-slate-300';
+      const preconfigured = Boolean(DEFAULT_SUPABASE_URL && DEFAULT_SUPABASE_ANON_KEY);
+      cloudDot.className = connected ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-slate-300';
       cloudRefreshBtn.classList.toggle('hidden', !connected);
-      cloudDisconnectBtn.classList.toggle('hidden', !connected);
+      cloudDisconnectBtn.classList.toggle('hidden', !connected || preconfigured);
+      const cloudFormEl = document.getElementById('cloud-form');
+      const preNotice = document.getElementById('cloud-preconfigured-notice');
+      if (cloudFormEl && preNotice) {
+        cloudFormEl.classList.toggle('hidden', preconfigured);
+        preNotice.classList.toggle('hidden', !preconfigured);
+      }
+      if (preconfigured) {
+        sbUrlInput.value = '';
+        sbKeyInput.value = '';
+      }
       updateScreenVisibility();
     }
 
@@ -2338,6 +2293,49 @@
     async function syncRequestToCloud(req) {
       if (!sbClient) return;
       await sbClient.from('requests').upsert([req]);
+    }
+
+    async function syncCurrentUserToCloud() {
+      if (!sbClient || !currentUser) return;
+      try {
+        const myId = studentRecord.studentId || currentUser.id;
+        await sbClient.from('campus_users').upsert([{
+          id: myId,
+          name: getStudentDisplayName(),
+          role: currentRole.charAt(0).toUpperCase() + currentRole.slice(1),
+          dept: studentRecord.department || 'Computer Science',
+          email: currentUser.email || '',
+          online: true,
+          updated_at: new Date().toISOString()
+        }]);
+      } catch (e) {}
+    }
+
+    async function fetchRemoteUsers() {
+      if (!sbClient) return;
+      try {
+        const { data, error } = await sbClient.from('campus_users').select('*').order('name', { ascending: true });
+        if (error || !Array.isArray(data)) return;
+        const myId = studentRecord.studentId || (currentUser ? currentUser.id : '');
+        data.forEach((u) => {
+          if (!u.id || u.id === myId) return;
+          if (!chatsList.some((c) => c.id === u.id)) {
+            chatsList.push({
+              id: u.id,
+              name: u.name || u.id,
+              role: u.role || 'Student',
+              meta: (u.id || '') + (u.dept ? ' · ' + u.dept : ''),
+              online: Boolean(u.online),
+              unread: 0,
+              messages: []
+            });
+          }
+        });
+        if (!activeChatId && chatsList.length > 0) activeChatId = chatsList[0].id;
+        saveJSON(CHATS_STORAGE_KEY, chatsList);
+        renderChat();
+        renderTabs();
+      } catch (e) {}
     }
 
     async function fetchRemoteMessages() {
@@ -2430,6 +2428,7 @@
         .channel('unisphere-live')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, () => fetchRemotePosts())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'requests' }, () => fetchRemoteRequests())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'campus_users' }, () => fetchRemoteUsers())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'direct_messages' }, () => fetchRemoteMessages())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'campus_updates' }, () => fetchRemoteCampusUpdates())
         .subscribe();
@@ -2451,10 +2450,12 @@
           currentUser = session ? session.user : null;
           updateScreenVisibility();
           renderAll();
-          if (currentUser) { fetchRemotePosts(); fetchRemoteRequests(); }
+          if (currentUser) { syncCurrentUserToCloud(); fetchRemoteUsers(); fetchRemotePosts(); fetchRemoteRequests(); fetchRemoteMessages(); fetchRemoteCampusUpdates(); }
         });
         updateCloudIndicator();
         renderAll();
+        if (currentUser) await syncCurrentUserToCloud();
+        await fetchRemoteUsers();
         await fetchRemotePosts();
         await fetchRemoteRequests();
         await fetchRemoteMessages();
@@ -3488,13 +3489,20 @@
       }
 
       const active = chatsList.find((c) => c.id === activeChatId) || chatsList[0];
-      if (!active) return;
+      const box = document.getElementById('chat-messages-box');
+      if (!active) {
+        document.getElementById('chat-active-avatar').textContent = '--';
+        document.getElementById('chat-active-name').textContent = 'No conversation selected';
+        document.getElementById('chat-active-meta').textContent = 'Click + New or wait for classmates/faculty to sign up';
+        document.getElementById('chat-active-role-pill').textContent = 'Direct';
+        if (box) box.innerHTML = '<p class="text-xs text-slate-400 text-center py-10">No real conversations yet. Once other students or faculty sign in, they appear here automatically (or click <strong>+ New</strong>).</p>';
+        return;
+      }
       document.getElementById('chat-active-avatar').textContent = getInitials(active.name);
       document.getElementById('chat-active-name').textContent = active.name;
       document.getElementById('chat-active-meta').textContent = (active.meta || active.role) + (active.online ? ' · Online' : ' · Offline');
       document.getElementById('chat-active-role-pill').textContent = active.role;
 
-      const box = document.getElementById('chat-messages-box');
       box.innerHTML = '';
       active.messages.forEach((m) => {
         const isMe = m.from === 'me';
@@ -3830,15 +3838,7 @@
       input.value = '';
       saveJSON(CHATS_STORAGE_KEY, chatsList);
       renderChat();
-      syncMessageToCloud(active, text, now).then((synced) => {
-        if (!synced) {
-          setTimeout(() => {
-            active.messages.push({ from: 'them', text: 'Got it! Thanks for messaging — will follow up shortly.', time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
-            saveJSON(CHATS_STORAGE_KEY, chatsList);
-            renderChat();
-          }, 900);
-        }
-      });
+      syncMessageToCloud(active, text, now);
     });
 
     // Extracurricular & Clubs Listeners
@@ -3895,76 +3895,37 @@
     bnavSupport.addEventListener('click', () => { activeTab = 'requests'; renderTabs(); });
     bnavProfile.addEventListener('click', () => { activeTab = 'profile'; renderTabs(); });
 
-    loginCloudToggle.addEventListener('click', () => loginCloudForm.classList.toggle('hidden'));
-
-    loginCloudForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const url = loginSbUrl.value.trim();
-      const key = loginSbKey.value.trim();
-      if (!url || !key) { showAuthFeedback('Enter both Supabase Project URL and anon key.', true); return; }
-      cloudConfig = { url, key };
-      sbUrlInput.value = url;
-      sbKeyInput.value = key;
-      saveCloudConfig(url, key);
-      await connectSupabase(url, key);
-      loginCloudForm.classList.add('hidden');
-      showAuthFeedback('Connected to Supabase! You can now sign in or create an account.', false);
-    });
-
-    guestDemoBtn.addEventListener('click', () => {
-      const enteredName = authUsernameInput.value.trim();
-      const enteredSid = authStudentIdInput.value.trim();
-      const enteredEmail = authEmailInput.value.trim();
-      if (!enteredSid && !enteredEmail) {
-        showAuthFeedback('Access Denied: Please enter your pre-approved USN / Student ID or College Email.', true);
-        return;
-      }
-      const verifiedStudent = findAuthorizedStudent(enteredSid, enteredEmail);
-      if (!verifiedStudent) {
-        showAuthFeedback('Access Denied: Your USN or Email is not in the Faculty-Approved Campus Directory.', true);
-        return;
-      }
-      displayName = enteredName || verifiedStudent.name;
-      displayNameInput.value = displayName;
-      saveName(displayName);
-      studentRecord.studentId = verifiedStudent.id;
-      if (verifiedStudent.dept) studentRecord.department = verifiedStudent.dept;
-      saveStudentRecord();
-      authFeedback.classList.add('hidden');
-      guestMode = true;
-      logAuditEvent('Verified campus directory login for ' + verifiedStudent.name + ' (' + verifiedStudent.id + ').');
-      updateScreenVisibility();
-      renderAll();
-    });
-
     authForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const username = authUsernameInput.value.trim();
       const studentId = authStudentIdInput.value.trim();
       const email = authEmailInput.value.trim();
       const password = authPasswordInput.value;
-      const verifiedStudent = findAuthorizedStudent(studentId, email);
-      if (!verifiedStudent) {
-        showAuthFeedback('Verification Failed: Your USN or College Email is not uploaded by Faculty/Admin.', true);
-        return;
-      }
       if (!sbClient) {
-        showAuthFeedback('Supabase not connected. Verified USN ' + verifiedStudent.id + ' — click "Continue in Local Demo Mode" below.', true);
+        showAuthFeedback('Cloud service is not configured yet.', true);
         return;
       }
-      if (!email || !password) { showAuthFeedback('Enter both your college email and password.', true); return; }
-      displayName = username || verifiedStudent.name;
+      if (!email || !password) {
+        showAuthFeedback('Enter both your college email and password.', true);
+        return;
+      }
+      const matched = findAuthorizedStudent(studentId, email);
+      const resolvedId = (studentId || (matched ? matched.id : '') || email.split('@')[0]).toUpperCase();
+      displayName = username || (matched ? matched.name : '') || email.split('@')[0];
       displayNameInput.value = displayName;
       saveName(displayName);
-      studentRecord.studentId = verifiedStudent.id;
+      studentRecord.studentId = resolvedId;
+      studentRecord.email = email;
       saveStudentRecord();
-      showAuthFeedback('Verifying against Campus Directory & signing in...', false);
+      showAuthFeedback('Signing in...', false);
       const { error } = await sbClient.auth.signInWithPassword({ email, password });
       if (error) showAuthFeedback(error.message, true);
       else {
         authFeedback.classList.add('hidden');
         authPasswordInput.value = '';
-        logAuditEvent('Cloud authenticated & USN-verified student ' + verifiedStudent.id + '.');
+        logAuditEvent('Signed in as ' + resolvedId + '.');
+        await syncCurrentUserToCloud();
+        await fetchRemoteUsers();
         renderAll();
       }
     });
@@ -3974,23 +3935,36 @@
       const studentId = authStudentIdInput.value.trim();
       const email = authEmailInput.value.trim();
       const password = authPasswordInput.value;
-      const verifiedStudent = findAuthorizedStudent(studentId, email);
-      if (!verifiedStudent) {
-        showAuthFeedback('Registration Blocked: Only pre-approved college students can create an account.', true);
+      if (!sbClient) {
+        showAuthFeedback('Cloud service is not configured yet.', true);
         return;
       }
-      if (!sbClient) { showAuthFeedback('Connect Supabase first, or click Continue in Local Demo Mode.', true); return; }
-      if (!email || password.length < 6) { showAuthFeedback('Enter your pre-approved college email and at least a 6-character password.', true); return; }
-      displayName = username || verifiedStudent.name;
+      if (!email || password.length < 6) {
+        showAuthFeedback('Enter your college email and a password of at least 6 characters.', true);
+        return;
+      }
+      const matched = findAuthorizedStudent(studentId, email);
+      const resolvedId = (studentId || (matched ? matched.id : '') || email.split('@')[0]).toUpperCase();
+      displayName = username || (matched ? matched.name : '') || email.split('@')[0];
       displayNameInput.value = displayName;
       saveName(displayName);
-      studentRecord.studentId = verifiedStudent.id;
+      studentRecord.studentId = resolvedId;
+      studentRecord.email = email;
       saveStudentRecord();
-      showAuthFeedback('Creating verified student account...', false);
-      const { data, error } = await sbClient.auth.signUp({ email, password, options: { data: { username: displayName, student_id: verifiedStudent.id } } });
+      showAuthFeedback('Creating your Unisphere account...', false);
+      const { data, error } = await sbClient.auth.signUp({
+        email,
+        password,
+        options: { data: { username: displayName, student_id: resolvedId } }
+      });
       if (error) showAuthFeedback(error.message, true);
-      else if (data && !data.session) showAuthFeedback('Check your college email inbox to confirm your account!', false);
-      else { authFeedback.classList.add('hidden'); renderAll(); }
+      else if (data && !data.session) showAuthFeedback('Account created! Check your email inbox to confirm.', false);
+      else {
+        authFeedback.classList.add('hidden');
+        await syncCurrentUserToCloud();
+        await fetchRemoteUsers();
+        renderAll();
+      }
     });
 
     async function performSignOut() {
@@ -4043,8 +4017,6 @@
       const key = sbKeyInput.value.trim();
       if (!url || !key) { showStatus('Please enter both your Supabase Project URL and anon key.', true); return; }
       cloudConfig = { url, key };
-      loginSbUrl.value = url;
-      loginSbKey.value = key;
       saveCloudConfig(url, key);
       await connectSupabase(url, key);
     });
@@ -4056,7 +4028,19 @@
     });
 
     document.getElementById('cloud-copy-sql-btn').addEventListener('click', () => {
-      const sql = `CREATE TABLE IF NOT EXISTS direct_messages (
+      const sql = `CREATE TABLE IF NOT EXISTS campus_users (
+  id text PRIMARY KEY,
+  name text,
+  role text,
+  dept text,
+  email text,
+  online boolean DEFAULT true,
+  updated_at timestamptz DEFAULT now()
+);
+ALTER TABLE campus_users ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "auth_users" ON campus_users;
+CREATE POLICY "auth_users" ON campus_users FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE TABLE IF NOT EXISTS direct_messages (
   id text PRIMARY KEY,
   sender_id text,
   sender_name text,
@@ -4178,8 +4162,6 @@ CREATE POLICY "auth_updates" ON campus_updates FOR ALL TO authenticated USING (t
       cloudConfig = { url: '', key: '' };
       sbUrlInput.value = '';
       sbKeyInput.value = '';
-      loginSbUrl.value = '';
-      loginSbKey.value = '';
       saveCloudConfig('', '');
       updateCloudIndicator();
       posts = loadPosts();
