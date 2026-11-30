@@ -732,18 +732,14 @@
                   <button type="button" data-cfilter="Student" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600">Students</button>
                 </div>
               </div>
-              <form id="chat-new-form" class="hidden p-3 bg-slate-100/80/70 border-b border-slate-200 space-y-2 text-xs">
-                <input type="text" id="cn-name" placeholder="Name (e.g. Rohan Verma)" required class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5" />
-                <div class="flex gap-2">
-                  <select id="cn-role" class="rounded-lg border border-slate-200 bg-white px-2 py-1.5">
-                    <option value="Student">Student</option>
-                    <option value="Faculty">Faculty</option>
-                    <option value="HOD">HOD</option>
-                  </select>
-                  <input type="text" id="cn-sub" placeholder="USN or Dept" class="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5" />
+              <div id="chat-directory-picker" class="hidden p-3 bg-slate-100/80 border-b border-slate-200 space-y-2 text-xs">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-slate-700">Registered Campus Users</span>
+                  <button type="button" id="chat-picker-close" class="text-[11px] text-slate-500 hover:text-slate-900">Close</button>
                 </div>
-                <button type="submit" class="w-full py-1.5 rounded-lg bg-[#335c81] text-white font-semibold">Start Chat</button>
-              </form>
+                <input type="search" id="chat-dir-search" placeholder="Filter by name, USN, or email..." class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5" />
+                <div id="chat-dir-list" class="max-h-40 overflow-y-auto divide-y divide-slate-200/60 bg-white rounded-lg border border-slate-200"></div>
+              </div>
               <div id="chat-contacts-list" class="flex-1 overflow-y-auto divide-y divide-slate-100 max-h-[420px]"></div>
             </div>
 
@@ -1630,7 +1626,7 @@
     const THEME_STORAGE_KEY = 'unisphere_theme_v14';
     const VAULT_STORAGE_KEY = 'unisphere_vault_v14';
     const EVENTS_STORAGE_KEY = 'unisphere_events_v14';
-    const CHATS_STORAGE_KEY = 'unisphere_chats_v16';
+    const CHATS_STORAGE_KEY = 'unisphere_chats_v17';
     const CLUBS_STORAGE_KEY = 'unisphere_clubs_v14';
     const ACTIVITIES_STORAGE_KEY = 'unisphere_activities_v14';
     const CLOUD_CFG_STORAGE_KEY = 'unisphere_cloud_cfg_v14';
@@ -2331,6 +2327,7 @@
         });
         saveJSON(CHATS_STORAGE_KEY, chatsList);
         renderChat();
+        renderChatDirectoryPicker();
       } catch (e) {}
     }
 
@@ -3879,21 +3876,67 @@
       });
       renderChat();
     });
-    document.getElementById('chat-new-btn').addEventListener('click', () => document.getElementById('chat-new-form').classList.toggle('hidden'));
-    document.getElementById('chat-new-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const name = document.getElementById('cn-name').value.trim();
-      const role = document.getElementById('cn-role').value;
-      const meta = document.getElementById('cn-sub').value.trim() || role;
-      if (!name) return;
-      const nc = { id: 'c' + Date.now(), name, role, meta, online: true, unread: 0, messages: [] };
-      chatsList.unshift(nc);
-      activeChatId = nc.id;
-      saveJSON(CHATS_STORAGE_KEY, chatsList);
-      e.target.reset();
-      e.target.classList.add('hidden');
-      renderChat();
+    function renderChatDirectoryPicker() {
+      const listEl = document.getElementById('chat-dir-list');
+      if (!listEl) return;
+      const q = (document.getElementById('chat-dir-search').value || '').trim().toLowerCase();
+      const matches = directoryUsers.filter((u) => {
+        if (!q) return true;
+        return (u.name || '').toLowerCase().includes(q) || (u.dept || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q);
+      });
+      listEl.innerHTML = '';
+      if (!matches.length) {
+        listEl.innerHTML = '<p class="p-2.5 text-[11px] text-slate-400 text-center">No registered user found. Ask them to create an account first.</p>';
+        return;
+      }
+      matches.forEach((u) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full text-left px-2.5 py-2 hover:bg-slate-50 flex items-center justify-between gap-2';
+        btn.innerHTML = `
+          <div class="min-w-0">
+            <div class="font-bold text-slate-900 truncate">${escapeHtml(u.name || u.email || 'User')}</div>
+            <div class="text-[10px] text-slate-500 truncate">${escapeHtml(u.dept || u.email || '')}</div>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-[#335c81] flex-shrink-0">${escapeHtml(u.role || 'Student')}</span>
+        `;
+        btn.addEventListener('click', () => {
+          let existing = chatsList.find((c) => c.id === u.id);
+          if (!existing) {
+            existing = {
+              id: u.id,
+              name: u.name || u.email || 'Campus User',
+              role: u.role || 'Student',
+              meta: u.dept || u.email || 'Campus Member',
+              online: Boolean(u.online),
+              unread: 0,
+              messages: []
+            };
+            chatsList.unshift(existing);
+          }
+          activeChatId = existing.id;
+          mobileChatThreadOpen = true;
+          saveJSON(CHATS_STORAGE_KEY, chatsList);
+          document.getElementById('chat-directory-picker').classList.add('hidden');
+          renderChat();
+          renderTabs();
+        });
+        listEl.appendChild(btn);
+      });
+    }
+
+    document.getElementById('chat-new-btn').addEventListener('click', async () => {
+      const picker = document.getElementById('chat-directory-picker');
+      picker.classList.toggle('hidden');
+      if (!picker.classList.contains('hidden')) {
+        await fetchRemoteUsers();
+        renderChatDirectoryPicker();
+      }
     });
+    document.getElementById('chat-picker-close').addEventListener('click', () => {
+      document.getElementById('chat-directory-picker').classList.add('hidden');
+    });
+    document.getElementById('chat-dir-search').addEventListener('input', renderChatDirectoryPicker);
     document.getElementById('chat-back-btn').addEventListener('click', () => {
       mobileChatThreadOpen = false;
       renderChat();
