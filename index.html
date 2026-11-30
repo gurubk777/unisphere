@@ -2217,7 +2217,6 @@
 
     function updateScreenVisibility() {
       const hasCloud = Boolean(sbClient);
-      loginCloudWarning.classList.toggle('hidden', hasCloud);
       const enterPortal = Boolean(currentUser) || guestMode;
       loginScreen.classList.toggle('hidden', enterPortal);
       appShell.classList.toggle('hidden', !enterPortal);
@@ -2492,16 +2491,20 @@
 
     function subscribeRealtime() {
       if (!sbClient) return;
-      unsubscribeRealtime();
-      realtimeChannel = sbClient
-        .channel('unisphere-live')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, () => fetchRemotePosts())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'requests' }, () => fetchRemoteRequests())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'campus_users' }, () => fetchRemoteUsers())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'direct_messages' }, () => fetchRemoteMessages())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'campus_updates' }, () => fetchRemoteCampusUpdates())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'portal_state' }, () => fetchRemotePortalState())
-        .subscribe();
+      try {
+        unsubscribeRealtime();
+        realtimeChannel = sbClient
+          .channel('unisphere-live')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, () => fetchRemotePosts())
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'requests' }, () => fetchRemoteRequests())
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'campus_users' }, () => fetchRemoteUsers())
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'direct_messages' }, () => fetchRemoteMessages())
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'campus_updates' }, () => fetchRemoteCampusUpdates())
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'portal_state' }, () => fetchRemotePortalState())
+          .subscribe();
+      } catch (e) {
+        realtimeChannel = null;
+      }
     }
 
     async function connectSupabase(url, key) {
@@ -4107,48 +4110,59 @@
     });
 
     document.getElementById('cloud-copy-sql-btn').addEventListener('click', () => {
-      const sql = `CREATE TABLE IF NOT EXISTS campus_users (
-  id text PRIMARY KEY,
-  name text,
-  role text,
-  dept text,
-  email text,
-  online boolean DEFAULT true,
-  updated_at timestamptz DEFAULT now()
+      const sql = `CREATE TABLE IF NOT EXISTS posts (
+  id bigint PRIMARY KEY, author text, role text, channel text, text text, time text,
+  resolved boolean DEFAULT false, pinned boolean DEFAULT false, replies jsonb DEFAULT '[]'::jsonb
+);
+ALTER TABLE posts ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "authenticated users can access posts" ON posts;
+CREATE POLICY "authenticated users can access posts" ON posts FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
+CREATE TABLE IF NOT EXISTS requests (
+  id bigint PRIMARY KEY, author text, faculty text, slot text, reason text, status text, time text
+);
+ALTER TABLE requests ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "authenticated users can access requests" ON requests;
+CREATE POLICY "authenticated users can access requests" ON requests FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
+CREATE TABLE IF NOT EXISTS campus_users (
+  id text PRIMARY KEY, name text, role text, dept text, email text, online boolean DEFAULT true, updated_at timestamptz DEFAULT now()
 );
 ALTER TABLE campus_users ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "auth_users" ON campus_users;
 CREATE POLICY "auth_users" ON campus_users FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
 CREATE TABLE IF NOT EXISTS direct_messages (
-  id text PRIMARY KEY,
-  sender_id text,
-  sender_name text,
-  recipient_id text,
-  recipient_name text,
-  text text,
-  time_label text,
-  created_at timestamptz DEFAULT now()
-);
-CREATE TABLE IF NOT EXISTS campus_updates (
-  id text PRIMARY KEY,
-  kind text,
-  payload jsonb,
-  created_at timestamptz DEFAULT now()
+  id text PRIMARY KEY, sender_id text, sender_name text, recipient_id text, recipient_name text, text text, time_label text, created_at timestamptz DEFAULT now()
 );
 ALTER TABLE direct_messages ENABLE ROW LEVEL SECURITY;
-ALTER TABLE campus_updates ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "auth_dm" ON direct_messages;
-DROP POLICY IF EXISTS "auth_updates" ON campus_updates;
 CREATE POLICY "auth_dm" ON direct_messages FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
+CREATE TABLE IF NOT EXISTS campus_updates (
+  id text PRIMARY KEY, kind text, payload jsonb, created_at timestamptz DEFAULT now()
+);
+ALTER TABLE campus_updates ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "auth_updates" ON campus_updates;
 CREATE POLICY "auth_updates" ON campus_updates FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
 CREATE TABLE IF NOT EXISTS portal_state (
-  key text PRIMARY KEY,
-  data jsonb,
-  updated_at timestamptz DEFAULT now()
+  key text PRIMARY KEY, data jsonb, updated_at timestamptz DEFAULT now()
 );
 ALTER TABLE portal_state ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "auth_portal_state" ON portal_state;
-CREATE POLICY "auth_portal_state" ON portal_state FOR ALL TO authenticated USING (true) WITH CHECK (true);`;
+CREATE POLICY "auth_portal_state" ON portal_state FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
+DO $$
+DECLARE tbl text;
+BEGIN
+  FOREACH tbl IN ARRAY ARRAY['posts', 'requests', 'campus_users', 'direct_messages', 'campus_updates', 'portal_state']
+  LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = tbl) THEN
+      EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I', tbl);
+    END IF;
+  END LOOP;
+END $$;`;
       const sqlWrap = document.getElementById('cloud-sql-wrap');
       const sqlBox = document.getElementById('cloud-sql-box');
       if (sqlWrap && sqlBox) {
