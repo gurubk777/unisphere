@@ -2289,10 +2289,15 @@
       await sbClient.from('requests').upsert([req]);
     }
 
+    function getMyChatId() {
+      const metaId = (currentUser && currentUser.user_metadata && currentUser.user_metadata.student_id) ? currentUser.user_metadata.student_id : '';
+      return (studentRecord.studentId || metaId || (currentUser ? currentUser.id : '')).toUpperCase();
+    }
+
     async function syncCurrentUserToCloud() {
       if (!sbClient || !currentUser) return;
       try {
-        const myId = studentRecord.studentId || currentUser.id;
+        const myId = getMyChatId();
         await sbClient.from('campus_users').upsert([{
           id: myId,
           name: getStudentDisplayName(),
@@ -2306,23 +2311,29 @@
     }
 
     async function fetchRemoteUsers() {
-      if (!sbClient) return;
+      if (!sbClient || !currentUser) return;
       try {
         const { data, error } = await sbClient.from('campus_users').select('*').order('name', { ascending: true });
         if (error || !Array.isArray(data)) return;
-        const myId = studentRecord.studentId || (currentUser ? currentUser.id : '');
+        const myId = getMyChatId();
         data.forEach((u) => {
-          if (!u.id || u.id === myId) return;
-          if (!chatsList.some((c) => c.id === u.id)) {
+          if (!u.id || u.id.toUpperCase() === myId) return;
+          const uid = u.id.toUpperCase();
+          const existing = chatsList.find((c) => c.id.toUpperCase() === uid);
+          if (!existing) {
             chatsList.push({
-              id: u.id,
-              name: u.name || u.id,
+              id: uid,
+              name: u.name || uid,
               role: u.role || 'Student',
-              meta: (u.id || '') + (u.dept ? ' · ' + u.dept : ''),
+              meta: uid + (u.dept ? ' · ' + u.dept : ''),
               online: Boolean(u.online),
               unread: 0,
               messages: []
             });
+          } else {
+            existing.name = u.name || existing.name;
+            existing.role = u.role || existing.role;
+            existing.online = Boolean(u.online);
           }
         });
         if (!activeChatId && chatsList.length > 0) activeChatId = chatsList[0].id;
@@ -2333,42 +2344,50 @@
     }
 
     async function fetchRemoteMessages() {
-      if (!sbClient) return;
+      if (!sbClient || !currentUser) return;
       try {
         const { data, error } = await sbClient.from('direct_messages').select('*').order('created_at', { ascending: true });
         if (error || !Array.isArray(data)) return;
-        const myId = studentRecord.studentId || 'SG24CSE051';
+        const myId = getMyChatId();
         data.forEach((row) => {
-          const peerName = row.sender_id === myId ? row.recipient_name : row.sender_name;
-          const peerId = row.sender_id === myId ? row.recipient_id : row.sender_id;
-          let chat = chatsList.find((c) => c.id === peerId || c.name.toLowerCase() === (peerName || '').toLowerCase());
-          if (!chat && peerName) {
-            chat = { id: peerId || ('c_' + Date.now()), name: peerName, role: 'Student', meta: peerId || 'Campus Member', online: true, unread: 0, messages: [] };
+          const sId = (row.sender_id || '').toUpperCase();
+          const rId = (row.recipient_id || '').toUpperCase();
+          if (sId !== myId && rId !== myId) return;
+          const isMe = sId === myId;
+          const peerId = isMe ? rId : sId;
+          const peerName = isMe ? row.recipient_name : row.sender_name;
+          let chat = chatsList.find((c) => c.id.toUpperCase() === peerId || (peerName && c.name.toLowerCase() === peerName.toLowerCase()));
+          if (!chat && peerId) {
+            chat = { id: peerId, name: peerName || peerId, role: 'Student', meta: peerId, online: true, unread: 0, messages: [] };
             chatsList.unshift(chat);
           }
           if (chat && !chat.messages.some((m) => m.cloudId === row.id)) {
             chat.messages.push({
               cloudId: row.id,
-              from: row.sender_id === myId ? 'me' : 'them',
+              from: isMe ? 'me' : 'them',
               text: row.text,
               time: row.time_label || new Date(row.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             });
+            if (!isMe && activeChatId !== chat.id) {
+              chat.unread = (chat.unread || 0) + 1;
+            }
           }
         });
+        if (!activeChatId && chatsList.length > 0) activeChatId = chatsList[0].id;
         saveJSON(CHATS_STORAGE_KEY, chatsList);
         renderChat();
         renderTabs();
       } catch (e) {}
     }
 
-    async function syncMessageToCloud(chat, text, timeLabel) {
-      if (!sbClient) return false;
+    async function syncMessageToCloud(chat, text, timeLabel, msgId) {
+      if (!sbClient || !currentUser) return false;
       try {
         const row = {
-          id: 'dm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-          sender_id: studentRecord.studentId || 'SG24CSE051',
+          id: msgId || ('dm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+          sender_id: getMyChatId(),
           sender_name: getStudentDisplayName(),
-          recipient_id: chat.id,
+          recipient_id: chat.id.toUpperCase(),
           recipient_name: chat.name,
           text,
           time_label: timeLabel,
@@ -3910,11 +3929,12 @@
       const active = chatsList.find((c) => c.id === activeChatId);
       if (!active) return;
       const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      active.messages.push({ from: 'me', text, time: now });
+      const msgId = 'dm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      active.messages.push({ cloudId: msgId, from: 'me', text, time: now });
       input.value = '';
       saveJSON(CHATS_STORAGE_KEY, chatsList);
       renderChat();
-      syncMessageToCloud(active, text, now);
+      syncMessageToCloud(active, text, now, msgId);
     });
 
     // Extracurricular & Clubs Listeners
@@ -3988,23 +4008,25 @@
         showAuthFeedback('Enter both your college email and password.', true);
         return;
       }
-      const matched = findAuthorizedStudent(studentId, email);
-      const resolvedId = (studentId || (matched ? matched.id : '') || email.split('@')[0]).toUpperCase();
-      displayName = username || (matched ? matched.name : '') || email.split('@')[0];
-      displayNameInput.value = displayName;
-      saveName(displayName);
-      studentRecord.studentId = resolvedId;
-      studentRecord.email = email;
-      saveStudentRecord();
       showAuthFeedback('Signing in...', false);
-      const { error } = await sbClient.auth.signInWithPassword({ email, password });
+      const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
       if (error) showAuthFeedback(error.message, true);
       else {
+        const meta = (data && data.user && data.user.user_metadata) ? data.user.user_metadata : {};
+        const resolvedId = (studentId || meta.student_id || email.split('@')[0]).toUpperCase();
+        displayName = username || meta.username || email.split('@')[0];
+        displayNameInput.value = displayName;
+        saveName(displayName);
+        studentRecord.studentId = resolvedId;
+        studentRecord.email = email;
+        saveStudentRecord();
         authFeedback.classList.add('hidden');
         authPasswordInput.value = '';
         logAuditEvent('Signed in as ' + resolvedId + '.');
         await syncCurrentUserToCloud();
         await fetchRemoteUsers();
+        await fetchRemoteMessages();
+        await fetchRemotePortalState();
         renderAll();
       }
     });
@@ -4021,8 +4043,8 @@
         showAuthFeedback('Cloud service is not configured yet. Add DEFAULT_SUPABASE_URL and DEFAULT_SUPABASE_ANON_KEY.', true);
         return;
       }
-      if (!email || password.length < 6) {
-        showAuthFeedback('Enter your college email and a password of at least 6 characters.', true);
+      if (!username || !studentId || !email || password.length < 6) {
+        showAuthFeedback('Enter your Full Name, USN / Student ID, College Email, and a 6+ character password.', true);
         return;
       }
       const matched = findAuthorizedStudent(studentId, email);
