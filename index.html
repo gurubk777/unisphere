@@ -1630,7 +1630,7 @@
     const THEME_STORAGE_KEY = 'unisphere_theme_v14';
     const VAULT_STORAGE_KEY = 'unisphere_vault_v14';
     const EVENTS_STORAGE_KEY = 'unisphere_events_v14';
-    const CHATS_STORAGE_KEY = 'unisphere_chats_v14';
+    const CHATS_STORAGE_KEY = 'unisphere_chats_v16';
     const CLUBS_STORAGE_KEY = 'unisphere_clubs_v14';
     const ACTIVITIES_STORAGE_KEY = 'unisphere_activities_v14';
     const CLOUD_CFG_STORAGE_KEY = 'unisphere_cloud_cfg_v14';
@@ -2016,6 +2016,7 @@
     let activeBannerIdx = 0;
     let showAllHomeServices = false;
     let chatsList = loadJSON(CHATS_STORAGE_KEY, DEFAULT_CHATS);
+    let directoryUsers = [];
     let activeChatId = chatsList[0] ? chatsList[0].id : null;
     let mobileChatThreadOpen = false;
     let chatFilter = 'All';
@@ -2290,19 +2291,20 @@
     }
 
     function getMyChatId() {
-      const metaId = (currentUser && currentUser.user_metadata && currentUser.user_metadata.student_id) ? currentUser.user_metadata.student_id : '';
-      return (studentRecord.studentId || metaId || (currentUser ? currentUser.id : '')).toUpperCase();
+      return currentUser && currentUser.id ? currentUser.id : (studentRecord.studentId || 'DEFAULT');
     }
 
     async function syncCurrentUserToCloud() {
       if (!sbClient || !currentUser) return;
       try {
-        const myId = getMyChatId();
+        const meta = currentUser.user_metadata || {};
+        const usnLabel = meta.student_id || studentRecord.studentId || '';
+        const nameLabel = meta.username || getStudentDisplayName();
         await sbClient.from('campus_users').upsert([{
-          id: myId,
-          name: getStudentDisplayName(),
+          id: currentUser.id,
+          name: nameLabel,
           role: currentRole.charAt(0).toUpperCase() + currentRole.slice(1),
-          dept: studentRecord.department || 'Computer Science',
+          dept: (usnLabel ? usnLabel + ' · ' : '') + (studentRecord.department || 'Computer Science'),
           email: currentUser.email || '',
           online: true,
           updated_at: new Date().toISOString()
@@ -2316,30 +2318,19 @@
         const { data, error } = await sbClient.from('campus_users').select('*').order('name', { ascending: true });
         if (error || !Array.isArray(data)) return;
         const myId = getMyChatId();
-        data.forEach((u) => {
-          if (!u.id || u.id.toUpperCase() === myId) return;
-          const uid = u.id.toUpperCase();
-          const existing = chatsList.find((c) => c.id.toUpperCase() === uid);
-          if (!existing) {
-            chatsList.push({
-              id: uid,
-              name: u.name || uid,
-              role: u.role || 'Student',
-              meta: uid + (u.dept ? ' · ' + u.dept : ''),
-              online: Boolean(u.online),
-              unread: 0,
-              messages: []
-            });
-          } else {
-            existing.name = u.name || existing.name;
-            existing.role = u.role || existing.role;
-            existing.online = Boolean(u.online);
+        directoryUsers = data.filter((u) => u.id && u.id !== myId);
+        // Update metadata only for existing active conversations; keep chat list clean
+        chatsList.forEach((c) => {
+          const u = directoryUsers.find((d) => d.id === c.id);
+          if (u) {
+            c.name = u.name || c.name;
+            c.role = u.role || c.role;
+            c.meta = u.dept || c.meta;
+            c.online = Boolean(u.online);
           }
         });
-        if (!activeChatId && chatsList.length > 0) activeChatId = chatsList[0].id;
         saveJSON(CHATS_STORAGE_KEY, chatsList);
         renderChat();
-        renderTabs();
       } catch (e) {}
     }
 
@@ -2350,15 +2341,15 @@
         if (error || !Array.isArray(data)) return;
         const myId = getMyChatId();
         data.forEach((row) => {
-          const sId = (row.sender_id || '').toUpperCase();
-          const rId = (row.recipient_id || '').toUpperCase();
+          const sId = row.sender_id || '';
+          const rId = row.recipient_id || '';
           if (sId !== myId && rId !== myId) return;
           const isMe = sId === myId;
           const peerId = isMe ? rId : sId;
           const peerName = isMe ? row.recipient_name : row.sender_name;
-          let chat = chatsList.find((c) => c.id.toUpperCase() === peerId || (peerName && c.name.toLowerCase() === peerName.toLowerCase()));
+          let chat = chatsList.find((c) => c.id === peerId || (peerName && c.name.toLowerCase() === peerName.toLowerCase()));
           if (!chat && peerId) {
-            chat = { id: peerId, name: peerName || peerId, role: 'Student', meta: peerId, online: true, unread: 0, messages: [] };
+            chat = { id: peerId, name: peerName || 'Campus User', role: 'Student', meta: 'Campus Member', online: true, unread: 0, messages: [] };
             chatsList.unshift(chat);
           }
           if (chat && !chat.messages.some((m) => m.cloudId === row.id)) {
@@ -2387,14 +2378,18 @@
           id: msgId || ('dm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
           sender_id: getMyChatId(),
           sender_name: getStudentDisplayName(),
-          recipient_id: chat.id.toUpperCase(),
+          recipient_id: chat.id,
           recipient_name: chat.name,
           text,
           time_label: timeLabel,
           created_at: new Date().toISOString()
         };
         const { error } = await sbClient.from('direct_messages').insert([row]);
-        return !error;
+        if (error) {
+          showStatus('Chat send error: ' + error.message, true);
+          return false;
+        }
+        return true;
       } catch (e) { return false; }
     }
 
@@ -5035,6 +5030,12 @@ END $$;`;
     if (cloudConfig.url && cloudConfig.key) {
       connectSupabase(cloudConfig.url, cloudConfig.key);
     }
+    setInterval(() => {
+      if (sbClient && currentUser && activeTab === 'chat') {
+        fetchRemoteUsers();
+        fetchRemoteMessages();
+      }
+    }, 5000);
   </script>
 </body>
 </html>
